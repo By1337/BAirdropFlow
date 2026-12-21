@@ -56,7 +56,7 @@ class LootTablesTest {
         Files.writeString(file, "{}");
         LootTables registry = new LootTables();
         registry.load(file.toFile());
-        LootEntry entry = new LootEntry(new ItemHolder(new byte[]{1, 2, 3}), 2.5, 2, 9);
+        LootEntry entry = new LootEntry(new ItemHolder(new byte[]{ 1, 2, 3 }), 2.5, 2, 9);
         registry.set("loot/example", new LootTable(List.of(entry)));
         registry.save();
         LootTables reloaded = new LootTables();
@@ -101,5 +101,19 @@ class LootTablesTest {
         assertSame(old, registry.get("old"));
         assertEquals(invalid, Files.readString(file));
         assertEquals(invalid, Files.readString(dir.resolve("backups/loot.yml")));
+    }
+
+    @Test
+    void registryReferencesSurviveSaveBeforeProviderStartup() throws Exception {
+        Path path = dir.resolve("loot.yml");
+        Files.writeString(path, "events:\n  budget_per_roll: 500\n  items:\n    - {item: 'test:tools.pick', weight: 5, min: 1, max: 1, unit_cost: 250}\n");
+        var tables = new LootTables();
+        tables.load(path.toFile());
+        tables.save();
+        assertTrue(Files.readString(path).contains("budget_per_roll: 500"));
+        tables.load(path.toFile());
+        var entry = tables.get("events").items().getFirst();
+        assertEquals("test:tools.pick", entry.itemHolder().reference());
+        assertEquals(250, entry.unitCost());
     }
 }

@@ -40,12 +40,15 @@ import java.util.stream.IntStream;
 
 public class LootMenu extends PutableMenu {
     public static final String PERMISSION = "baf.loot.admin";
+    private static final NamespacedKey REFERENCE = new NamespacedKey("baf", "loot_reference");
+    private static final NamespacedKey UNIT_COST = new NamespacedKey("baf", "loot_unit_cost");
     private static final NamespacedKey WEIGHT = new NamespacedKey("baf", "loot_weight");
     private static final NamespacedKey MIN_COUNT = new NamespacedKey("baf", "loot_min_count");
     private static final NamespacedKey MAX_COUNT = new NamespacedKey("baf", "loot_max_count");
 
     private enum EditMode {
         ITEMS("Предметы"), WEIGHTS("Веса"), COUNTS("Количество");
+
         private final String title;
 
         EditMode(String title) {
@@ -175,6 +178,9 @@ public class LootMenu extends PutableMenu {
             ItemStack stack = entry == null ? null : entry.itemHolder().getItemStack();
             if (stack != null) {
                 stack.editMeta(meta -> {
+                    String reference = entry.itemHolder().reference();
+                    if (reference != null) meta.getPersistentDataContainer().set(REFERENCE, PersistentDataType.STRING, reference);
+                    meta.getPersistentDataContainer().set(UNIT_COST, PersistentDataType.INTEGER, entry.unitCost());
                     meta.getPersistentDataContainer().set(WEIGHT, PersistentDataType.DOUBLE, entry.weight());
                     meta.getPersistentDataContainer().set(MIN_COUNT, PersistentDataType.INTEGER, entry.minCount());
                     meta.getPersistentDataContainer().set(MAX_COUNT, PersistentDataType.INTEGER, entry.maxCount());
@@ -205,15 +211,19 @@ public class LootMenu extends PutableMenu {
             double weight = storedWeight != null && Double.isFinite(storedWeight) && storedWeight >= 0 ? storedWeight : 100;
             ItemStack clean = stack.clone();
             var data = stack.getItemMeta().getPersistentDataContainer();
+            String reference = data.get(REFERENCE, PersistentDataType.STRING);
+            int cost = data.getOrDefault(UNIT_COST, PersistentDataType.INTEGER, 0);
             int min = data.getOrDefault(MIN_COUNT, PersistentDataType.INTEGER, 0);
             int max = data.getOrDefault(MAX_COUNT, PersistentDataType.INTEGER, 0);
             clean.editMeta(meta -> {
                 var cleanData = meta.getPersistentDataContainer();
+                cleanData.remove(REFERENCE);
+                cleanData.remove(UNIT_COST);
                 cleanData.remove(WEIGHT);
                 cleanData.remove(MIN_COUNT);
                 cleanData.remove(MAX_COUNT);
             });
-            page.add(new LootEntry(new ItemHolder(clean), weight, min, max));
+            page.add(new LootEntry(reference == null ? new ItemHolder(clean) : new ItemHolder(reference), weight, min, max, cost));
         }
         draft.replacePage(currentPage, page);
     }
@@ -277,7 +287,7 @@ public class LootMenu extends PutableMenu {
                     double delta = event.isShiftClick() ? 10 : 1;
                     double weight = Math.max(0, entry.weight() + (event.isLeftClick() ? delta : -delta));
                     if (!Double.isFinite(weight)) return;
-                    page.set(offset, new LootEntry(entry.itemHolder(), weight, entry.minCount(), entry.maxCount()));
+                    page.set(offset, new LootEntry(entry.itemHolder(), weight, entry.minCount(), entry.maxCount(), entry.unitCost()));
                 } else {
                     int min = entry.minCount();
                     int max = entry.maxCount();
@@ -293,7 +303,7 @@ public class LootMenu extends PutableMenu {
                         max = Math.max(min, max);
                     }
                     if (min == 0 || max == 0) min = max = 0;
-                    page.set(offset, new LootEntry(entry.itemHolder(), entry.weight(), min, max));
+                    page.set(offset, new LootEntry(entry.itemHolder(), entry.weight(), min, max, entry.unitCost()));
                 }
                 draft.replacePage(currentPage, page);
                 save();

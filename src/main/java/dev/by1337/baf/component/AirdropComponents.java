@@ -18,6 +18,7 @@ public class AirdropComponents {
         AirdropComponent.REGISTRY.register("default:__destroy__", DestroyComponent.Config.DECODER, DestroyComponent.Config.WEB_SCHEMA);
         AirdropComponent.REGISTRY.register("default:commands", CommandsComponent.Config.DECODER, CommandsComponent.Config.WEB_SCHEMA);
         AirdropComponent.REGISTRY.register("tick:timer", TimerComponent.Config.DECODER, TimerComponent.Config.WEB_SCHEMA);
+        AirdropComponent.REGISTRY.register("player:gather", GatherComponent.Config.DECODER, GatherComponent.Config.WEB_SCHEMA);
         AirdropComponent.REGISTRY.register("tick:timeout", TimeoutComponent.Config.DECODER, TimeoutComponent.Config.WEB_SCHEMA);
         AirdropComponent.REGISTRY.register("default:bossbar", BossBarComponent.Config.DECODER, BossBarComponent.Config.WEB_SCHEMA);
         AirdropComponent.REGISTRY.register("default:gps", GPSComponent.Config.DECODER, GPSComponent.Config.WEB_SCHEMA);

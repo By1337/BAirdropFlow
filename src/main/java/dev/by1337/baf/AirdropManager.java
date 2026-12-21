@@ -104,7 +104,8 @@ public class AirdropManager {
             airdrop.components().add(c, ctx);
         }
         for (AirdropComponent component : airdrop.components().all()) {
-            component.markRemoved(ctx);
+            // An earlier on_remove handler may have removed another node in this snapshot.
+            if (!component.isRemoved()) component.markRemoved(ctx);
         }
         airdrop.cleaner().cleanup();
     }

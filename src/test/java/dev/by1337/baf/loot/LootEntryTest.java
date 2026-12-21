@@ -53,7 +53,7 @@ class LootEntryTest {
 
     @Test
     void disabledRangePreservesStackAndEqualBoundsGiveFixedCount() {
-        for (int[] range : List.of(new int[]{0, 0}, new int[]{0, 5}, new int[]{5, 0})) {
+        for (int[] range : List.of(new int[]{ 0, 0 }, new int[]{ 0, 5 }, new int[]{ 5, 0 })) {
             assertEquals(12, new LootEntry(item(), 1, range[0], range[1]).generate().getAmount());
         }
         assertEquals(7, new LootEntry(item(), 1, 7, 7).generate().getAmount());
@@ -69,5 +69,22 @@ class LootEntryTest {
         LootEntry entry = new LootEntry(item(), 2.5, 2, 4);
         assertEquals("2.5:2:4:true", entry.placeholders().setPlaceholders(
                 "{weight}:{min_count}:{max_count}:{random_count}", null));
+    }
+
+    @Test
+    void budgetLimitsSlotsAndCostAndSkipsMissingProviders() {
+        var table = new LootTable(List.of(
+                new LootEntry(new ItemHolder("missing:item"), 100, 1, 1, 1),
+                new LootEntry(item(), 100, 1, 1, 501),
+                new LootEntry(item(), 100, 1, 1, 0),
+                new LootEntry(new ItemHolder("minecraft:emerald"), 1, 1, 64, 10)), 100);
+        for (int i = 0; i < 50; i++) {
+            var stacks = table.generate(5);
+            assertTrue(stacks.size() <= 5);
+            assertTrue(stacks.stream().allMatch(s -> s.getType() == Material.EMERALD));
+            assertEquals(50, stacks.stream().mapToInt(ItemStack::getAmount).sum());
+        }
+        assertTrue(table.generate(0).isEmpty());
+        assertTrue(new LootTable(List.of(new LootEntry(item(), 1, 2, 4, 60)), 100).generate(1).isEmpty());
     }
 }
