@@ -44,9 +44,20 @@ public final class SpreadingComponent extends AbstractComponent implements Timer
                 throw new IllegalArgumentException("Unknown particle animation " + animation);
             var offset = config.offsets.getVector(airdrop);
             String maskName = config.obfuscationName.getString(airdrop);
+            var drops = table.generate(config.rolls.getInt(airdrop));
+            if (config.bonus != null) {
+                var bonusTable = airdrop.manager().lootTables().get(config.bonus.table());
+                if (bonusTable == null) throw new IllegalArgumentException("Unknown bonus loot table " + config.bonus.table());
+                int online = airdrop.manager().plugin().getServer().getOnlinePlayers().size();
+                int count = config.bonus.roll(online, java.util.concurrent.ThreadLocalRandom.current());
+                for (int i = 0; i < count; i++) {
+                    var entry = bonusTable.selectItem();
+                    if (entry != null && entry.itemHolder().available()) drops.add(entry.generate());
+                }
+            }
             items.set(new SpreadingItems(airdrop.manager().plugin(),
                     airdrop.location().add(offset.x(), offset.y(), offset.z()),
-                    table.generate(config.rolls.getInt(airdrop)), config.intervalTicks.getInt(airdrop),
+                    drops, config.intervalTicks.getInt(airdrop),
                     config.horizontalSpeed.getDouble(airdrop), config.verticalSpeed.getDouble(airdrop),
                     config.pickupDelayTicks.getInt(airdrop), config.itemLifetimeTicks.getInt(airdrop),
                     config.obfuscationMaterials.stream().map(v -> v.getMaterial(airdrop)).toList(),
@@ -83,19 +94,19 @@ public final class SpreadingComponent extends AbstractComponent implements Timer
     }
 
     public record Config(StringValue lootTable, IntValue rolls, Vec3dValue offsets, IntValue intervalTicks,
-                         DoubleValue horizontalSpeed, DoubleValue verticalSpeed, IntValue pickupDelayTicks,
-                         IntValue itemLifetimeTicks, List<MaterialValue> obfuscationMaterials,
-                         StringValue obfuscationName, StringValue trailAnimation, IntValue trailIntervalTicks,
-                         EventHandler onCreate, EventHandler onSpreadEnd,
-                         EventHandler onRemove, IntValue spreadDurationTicks) implements ComponentFactory {
+        DoubleValue horizontalSpeed, DoubleValue verticalSpeed, IntValue pickupDelayTicks,
+        IntValue itemLifetimeTicks, List<MaterialValue> obfuscationMaterials,
+        StringValue obfuscationName, StringValue trailAnimation, IntValue trailIntervalTicks,
+        EventHandler onCreate, EventHandler onSpreadEnd,
+        EventHandler onRemove, IntValue spreadDurationTicks, BonusLoot bonus) implements ComponentFactory {
         public Config(StringValue lootTable, IntValue rolls, Vec3dValue offsets, IntValue intervalTicks,
-                      DoubleValue horizontalSpeed, DoubleValue verticalSpeed, IntValue pickupDelayTicks,
-                      IntValue itemLifetimeTicks, List<MaterialValue> obfuscationMaterials,
-                      StringValue obfuscationName, StringValue trailAnimation, IntValue trailIntervalTicks,
-                      EventHandler onCreate, EventHandler onSpreadEnd, EventHandler onRemove) {
+            DoubleValue horizontalSpeed, DoubleValue verticalSpeed, IntValue pickupDelayTicks,
+            IntValue itemLifetimeTicks, List<MaterialValue> obfuscationMaterials,
+            StringValue obfuscationName, StringValue trailAnimation, IntValue trailIntervalTicks,
+            EventHandler onCreate, EventHandler onSpreadEnd, EventHandler onRemove) {
             this(lootTable, rolls, offsets, intervalTicks, horizontalSpeed, verticalSpeed, pickupDelayTicks,
                     itemLifetimeTicks, obfuscationMaterials, obfuscationName, trailAnimation, trailIntervalTicks,
-                    onCreate, onSpreadEnd, onRemove, new IntValue(0));
+                    onCreate, onSpreadEnd, onRemove, new IntValue(0), null);
         }
 
         public static final NodeSchema WEB_SCHEMA = NodeSchema.of("Разброс лута", "Выбрасывает лут по очереди с маскировкой до подбора и трейлами в полёте. Удаление ноды убирает оставшиеся предметы.")
@@ -131,7 +142,8 @@ public final class SpreadingComponent extends AbstractComponent implements Timer
                 HANDLER.fieldOf("on_create", EMPTY_HANDLER),
                 HANDLER.fieldOf("on_spread_end", EMPTY_HANDLER),
                 HANDLER.fieldOf("on_remove", EMPTY_HANDLER),
-                IntValue.DECODER.fieldOf("spread_duration_ticks", new IntValue(0)));
+                IntValue.DECODER.fieldOf("spread_duration_ticks", new IntValue(0)),
+                BonusLoot.DECODER.fieldOf("bonus", null));
 
         public Config {
             spreadDurationTicks = spreadDurationTicks.checked(v -> v >= 0, "spread_duration_ticks must be >= 0");
